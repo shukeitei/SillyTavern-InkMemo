@@ -31,6 +31,8 @@ function resolvePosition(name) {
     return map[name] ?? extension_prompt_types.IN_CHAT;
 }
 
+const INJECTION_GUIDE = '（以下为过往场景的第三人称镜头档案，仅作角色当下互动的记忆底色与筹码。严禁把第三人称档案简单换成“我/你”塞进台词：<plan> 提纲只写拿旧事服务当下哪一层意图（交锋翻旧账、谈判压筹码、试探、调侃或暗中左右判断），不抄动作分解；具体方位、工具与动作步骤只能留给旁白闪回，双方亲历的旧事在台词中默认彼此知情，若需开口只点半句话头或把柄，绝不向当事人背诵说明书；旁白引入过往时严禁用“在某地第一次见某人做某事时就知道……”式的词条总结句。）';
+
 function formatInjection(triggered) {
     if (!triggered || triggered.length === 0) return '';
     const blocks = triggered.map(h => {
@@ -40,7 +42,7 @@ function formatInjection(triggered) {
         const metaLine = head ? `[${head}]` : '';
         return [title, metaLine, h.entry.content].filter(Boolean).join('\n');
     });
-    return ['## 落墨触发记忆', ...blocks].join('\n\n');
+    return ['## 落墨触发记忆', INJECTION_GUIDE, ...blocks].join('\n\n');
 }
 
 async function onGenerationStarted() {
