@@ -257,6 +257,7 @@ function fillDefaults() {
         const el = document.getElementById(PANEL_ID);
         if (!el) return;
         renderCrystalStatus(el.querySelector('#mc-fp-status'), el.querySelector('#mc-fp-from'), el.querySelector('#mc-fp-to'), getMaxFloor(), to, from);
+        renderHiddenStatus(); // 结晶进度换成原线的,「没结晶就藏了」提示跟着重算
     });
 }
 let fillSeq = 0;
@@ -342,7 +343,14 @@ function renderHiddenStatus() {
         return;
     }
     el.classList.remove('mc-fp-hidden-none');
-    el.textContent = `👻 已隐藏至 #${info.maxHidden} · 露出正文 ${exposed} 楼` + (info.holes > 0 ? ` · 中间留 ${info.holes} 楼` : '') + arrow;
+    // 藏过了结晶进度=这些楼 AI 看不到、落墨也没记住,单独点出来
+    let unCrystal = 0;
+    if (lastCrystalTo !== null) {
+        const chat = getContext()?.chat || [];
+        for (let i = lastCrystalTo + 1; i <= info.maxHidden; i++) if (isUserHidden(chat[i]) && isContentFloor(chat[i])) unCrystal++;
+    }
+    el.textContent = `👻 已隐藏至 #${info.maxHidden} · 露出正文 ${exposed} 楼` + (info.holes > 0 ? ` · 中间留 ${info.holes} 楼` : '')
+        + (unCrystal > 0 ? ` · ⚠ #${lastCrystalTo + 1} 后有 ${unCrystal} 层没结晶就藏了` : '') + arrow;
 }
 
 /** 「算范围」:从上次隐藏点往后藏到只剩最近 N 层正文,结果回填隐藏起止框。
@@ -364,6 +372,17 @@ function fillKeepRange() {
     let capped = false;
     if (lastCrystalTo !== null && to > lastCrystalTo) { to = lastCrystalTo; capped = true; }
     if (from > to) {
+        // 隐藏点往后没得藏,但隐藏点前面可能还漏着已结晶的正文(中间留白)——这些才是能藏的
+        let holeLimit = Math.min(visible[visible.length - keep] - 1, info?.maxHidden ?? -1);
+        if (lastCrystalTo !== null) holeLimit = Math.min(holeLimit, lastCrystalTo);
+        const holes = visible.filter(i => i <= holeLimit);
+        if (holes.length > 0) {
+            const a = holes[0], b = holes[holes.length - 1];
+            document.getElementById('mc-fp-hide-from').value = a;
+            document.getElementById('mc-fp-hide-to').value = b;
+            toast('info', `#${from} 往后还没结晶不能藏;但中间 #${a} → #${b} 还露着 ${holes.length} 层已结晶正文,已填进框,确认不是故意留的再点「隐藏」`);
+            return;
+        }
         toast('info', capped ? `#${from} 起还没结晶,先结晶再藏` : `#${from} 之后的正文刚好 ${keep} 楼,不用再藏`);
         return;
     }
